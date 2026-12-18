@@ -15,14 +15,13 @@ async function bootstrap() {
       markersEl: document.getElementById('markers'),
       scaleEl: document.getElementById('scale'),
       attribEl: document.getElementById('attrib'),
-      statusEl: document.getElementById('mapStatus'),
-      hintEl: document.getElementById('mapHint'),
     },
     {
       onSelectStop: (di, ix) => ui && ui.selectStop(di, ix, false),
       onSelectWishlist: (pid) => ui && ui.selectWishlistPlace(pid, false),
       onPickLocation: (coords) => ui && ui.handleMapPickResult(coords),
       onQuickAdd: (coords) => ui && ui.handleQuickMapAdd(coords),
+      onBlankClick: () => store.setSelected(null),
     }
   );
 

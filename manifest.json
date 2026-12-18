@@ -3,7 +3,7 @@
   "short_name": "旅行规划",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#fbfaf6",
-  "theme_color": "#215f54",
+  "background_color": "#f4f7f9",
+  "theme_color": "#0f766e",
   "description": "轻量级移动优先旅行路线规划与交互地图"
 }

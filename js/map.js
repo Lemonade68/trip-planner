@@ -54,7 +54,7 @@ export function latLngFromWorld(x, y) {
 }
 
 export function createMapController(elements, callbacks) {
-  const { mapEl, tilesEl, canvasEl, markersEl, scaleEl, attribEl, statusEl, hintEl } = elements;
+  const { mapEl, tilesEl, canvasEl, markersEl, scaleEl, attribEl } = elements;
 
   let z = 12;
   let cx = 0;
@@ -81,6 +81,7 @@ export function createMapController(elements, callbacks) {
   let pinchState = null;
   let longPressTimer = null;
   let longPressStart = null;
+  let justLongPressed = false;
 
   function toScreen(lat, lng) {
     const [wx, wy] = worldFromLatLng(lat, lng);
@@ -255,8 +256,6 @@ export function createMapController(elements, callbacks) {
     }
 
     if (attribEl) attribEl.textContent = bm.attrib;
-    if (statusEl) statusEl.textContent = bm.label;
-    if (hintEl) hintEl.textContent = '支持双指缩放 · 右键或长按地图可直接加点';
   }
 
   function renderRoutes() {
@@ -497,6 +496,7 @@ export function createMapController(elements, callbacks) {
     }
 
     if (activePointers.size === 1) {
+      justLongPressed = false;
       dragState = { x: e.clientX, y: e.clientY, cx, cy, moved: false };
       pinchState = null;
       mapEl.classList.add('drag');
@@ -509,6 +509,7 @@ export function createMapController(elements, callbacks) {
             const rect = mapEl.getBoundingClientRect();
             const [lat, lng] = screenToLatLng(e.clientX - rect.left, e.clientY - rect.top);
             dragState = null;
+            justLongPressed = true;
             mapEl.classList.remove('drag');
             if (callbacks.onQuickAdd) callbacks.onQuickAdd({ lat, lng });
           }
@@ -553,12 +554,21 @@ export function createMapController(elements, callbacks) {
   });
 
   function onPointerEnd(e) {
+    const wasTap =
+      e.type === 'pointerup' &&
+      !isPicking &&
+      !justLongPressed &&
+      e.button !== 2 &&
+      dragState &&
+      !dragState.moved &&
+      activePointers.size === 1;
     activePointers.delete(e.pointerId);
     clearLongPress();
     if (activePointers.size < 2) pinchState = null;
     if (activePointers.size === 0) {
       dragState = null;
       mapEl.classList.remove('drag');
+      if (wasTap && callbacks.onBlankClick) callbacks.onBlankClick();
     }
   }
 

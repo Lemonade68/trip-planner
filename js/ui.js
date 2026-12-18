@@ -131,6 +131,9 @@ export function createUI(store, map) {
 
   function switchMobileTab(tab) {
     $('workspace').dataset.mobileTab = tab;
+    if (document.body && document.body.dataset) {
+      document.body.dataset.mobileTab = tab;
+    }
     document.querySelectorAll('.m-tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.mtab === tab);
     });
@@ -330,7 +333,8 @@ export function createUI(store, map) {
         row.className = 'stop-row' + (isSelected ? ' selected' : '') + (ix === nextIx ? ' next-stop' : '');
         row.style.setProperty('--c', dayObj.color);
         row.dataset.key = `${di}-${ix}`;
-        row.draggable = true;
+        row.dataset.di = String(di);
+        row.dataset.ix = String(ix);
 
         const bookingTag =
           stop.booking === 'todo'
@@ -343,7 +347,7 @@ export function createUI(store, map) {
         const costTag = costVal > 0 ? `<span class="pill-tag cost">${esc(formatMoney(trip, costVal))}</span>` : '';
 
         row.innerHTML = `
-          <div class="drag-handle" title="拖拽调整顺序">⋮⋮</div>
+          <div class="drag-handle" title="按住拖动调整顺序">⋮⋮</div>
           <button type="button" class="stop">
             <span class="num ${stop.optional ? 'opt' : ''}">${esc(labelNum)}</span>
             <div class="details">
@@ -355,56 +359,15 @@ export function createUI(store, map) {
               <strong>${esc(place.name)}</strong>
               <div class="desc">${esc(stop.note || place.note)}</div>
             </div>
-            <span class="arrow">›</span>
           </button>
-          <div class="reorder">
-            <button type="button" data-move="up" aria-label="上移" ${ix === 0 ? 'disabled' : ''}>▲</button>
-            <button type="button" data-move="down" aria-label="下移" ${ix === dayObj.stops.length - 1 ? 'disabled' : ''}>▼</button>
-          </div>
+          <button type="button" class="stop-edit-btn" data-quick-edit title="编辑站点" aria-label="编辑站点">✎</button>
         `;
 
-        row.querySelectorAll('[data-move]').forEach((mb) => {
-          mb.onclick = (ev) => {
-            ev.stopPropagation();
-            handleStopAction(di, ix, mb.dataset.move);
-          };
-        });
+        row.querySelector('[data-quick-edit]').onclick = (ev) => {
+          ev.stopPropagation();
+          openEditModal({ type: 'stop', dayIndex: di, stopIndex: ix });
+        };
         row.querySelector('.stop').onclick = () => selectStop(di, ix, true);
-
-        row.addEventListener('dragstart', (e) => {
-          dragInfo = { dayIndex: di, stopIndex: ix };
-          row.classList.add('dragging');
-          e.dataTransfer.effectAllowed = 'move';
-        });
-        row.addEventListener('dragend', () => {
-          row.classList.remove('dragging');
-          list.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
-          dragInfo = null;
-        });
-        row.addEventListener('dragover', (e) => {
-          if (!dragInfo) return;
-          e.preventDefault();
-          row.classList.add('drag-over');
-        });
-        row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
-        row.addEventListener('drop', (e) => {
-          e.preventDefault();
-          row.classList.remove('drag-over');
-          if (!dragInfo) return;
-          const from = dragInfo;
-          const to = { dayIndex: di, stopIndex: ix };
-          if (from.dayIndex === to.dayIndex && from.stopIndex === to.stopIndex) return;
-          store.commit((t) => {
-            const [moved] = t.days[from.dayIndex].stops.splice(from.stopIndex, 1);
-            if (!moved) return;
-            const insertIdx =
-              from.dayIndex === to.dayIndex && from.stopIndex < to.stopIndex
-                ? to.stopIndex
-                : to.stopIndex;
-            t.days[to.dayIndex].stops.splice(insertIdx, 0, moved);
-          }, 'reorder');
-          showToast('已调整行程顺序');
-        });
 
         list.append(row);
       });
@@ -599,6 +562,7 @@ export function createUI(store, map) {
         .map((d, i) => `<option value="${i}">${esc(d.date)} · ${esc(d.short)}</option>`)
         .join('');
       popup.innerHTML = `
+        <div class="popup-handle" aria-hidden="true"></div>
         <button type="button" class="close" aria-label="关闭">×</button>
         <small>★ 候选池 · ${esc(p.category)}</small>
         <h3>${esc(p.name)}</h3>
@@ -681,6 +645,7 @@ export function createUI(store, map) {
     }
 
     popup.innerHTML = `
+      <div class="popup-handle" aria-hidden="true"></div>
       <button type="button" class="close" aria-label="关闭">×</button>
       <small>${esc(d.date)} · ${esc(s.time)} · ${esc(p.category)}${p.approximate ? ' · 近似点' : ''}</small>
       <h3>${esc(p.name)}</h3>
@@ -1339,7 +1304,206 @@ export function createUI(store, map) {
     return true;
   }
 
+  function initTimelineDragSort() {
+    const list = $('timelineList');
+    let session = null;
+    let suppressClick = false;
+    let scrollRaf = 0;
+
+    function clearDropMarks() {
+      list.querySelectorAll('.drop-before,.drop-after').forEach((el) => {
+        el.classList.remove('drop-before', 'drop-after');
+      });
+    }
+
+    function stopAutoScroll() {
+      if (scrollRaf) {
+        cancelAnimationFrame(scrollRaf);
+        scrollRaf = 0;
+      }
+    }
+
+    function stepAutoScroll() {
+      if (!session || !session.active) {
+        scrollRaf = 0;
+        return;
+      }
+      const rect = list.getBoundingClientRect();
+      const y = session.lastY;
+      let delta = 0;
+      if (y < rect.top + 52) delta = -7;
+      else if (y > rect.bottom - 52) delta = 7;
+      if (delta !== 0) {
+        list.scrollTop += delta;
+        updateDropTarget(y);
+      }
+      scrollRaf = requestAnimationFrame(stepAutoScroll);
+    }
+
+    function updateDropTarget(clientY) {
+      if (!session || !session.active) return;
+      clearDropMarks();
+      const rows = [...list.querySelectorAll('.stop-row')];
+      let target = null;
+      for (const r of rows) {
+        if (r === session.row) continue;
+        const b = r.getBoundingClientRect();
+        const mid = b.top + b.height / 2;
+        if (clientY < mid) {
+          target = { row: r, pos: 'before' };
+          break;
+        }
+        target = { row: r, pos: 'after' };
+      }
+      session.dropTarget = target;
+      if (target) {
+        target.row.classList.add(target.pos === 'before' ? 'drop-before' : 'drop-after');
+      }
+    }
+
+    function cleanup() {
+      if (!session) return;
+      clearTimeout(session.timer);
+      stopAutoScroll();
+      clearDropMarks();
+      list.classList.remove('is-sorting');
+      session.row.classList.remove('is-dragging');
+      if (session.ghost) session.ghost.remove();
+      session = null;
+    }
+
+    function activateDrag() {
+      if (!session || session.active) return;
+      session.active = true;
+      suppressClick = true;
+      if (navigator.vibrate) navigator.vibrate(18);
+      list.classList.add('is-sorting');
+      session.row.classList.add('is-dragging');
+      const rect = session.row.getBoundingClientRect();
+      const title = (session.row.querySelector('strong') && session.row.querySelector('strong').textContent) || '调整顺序';
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.textContent = '↕ ' + title;
+      ghost.style.width = `${rect.width}px`;
+      ghost.style.left = `${rect.left}px`;
+      ghost.style.top = `${session.lastY - 24}px`;
+      if (document.body && document.body.append) document.body.append(ghost);
+      session.ghost = ghost;
+      updateDropTarget(session.lastY);
+      scrollRaf = requestAnimationFrame(stepAutoScroll);
+    }
+
+    list.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target.closest('[data-quick-edit]')) return;
+      const row = e.target.closest('.stop-row');
+      if (!row) return;
+      const onHandle = Boolean(e.target.closest('.drag-handle'));
+      cleanup();
+      session = {
+        pointerId: e.pointerId,
+        row,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastY: e.clientY,
+        active: false,
+        ghost: null,
+        dropTarget: null,
+        timer: setTimeout(activateDrag, onHandle ? 90 : 320),
+      };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!session || e.pointerId !== session.pointerId) return;
+      session.lastY = e.clientY;
+      if (!session.active) {
+        if (Math.hypot(e.clientX - session.startX, e.clientY - session.startY) > 8) {
+          cleanup();
+        }
+        return;
+      }
+      e.preventDefault();
+      if (session.ghost) {
+        session.ghost.style.top = `${e.clientY - 24}px`;
+      }
+      updateDropTarget(e.clientY);
+    }, { passive: false });
+
+    function finishDrag(e) {
+      if (!session || e.pointerId !== session.pointerId) return;
+      const cur = session;
+      const wasActive = cur.active;
+      const drop = cur.dropTarget;
+      cleanup();
+      if (wasActive) {
+        setTimeout(() => {
+          suppressClick = false;
+        }, 60);
+        if (drop && drop.row !== cur.row) {
+          const fromDi = Number(cur.row.dataset.di);
+          const fromIx = Number(cur.row.dataset.ix);
+          const toDi = Number(drop.row.dataset.di);
+          let toIx = Number(drop.row.dataset.ix) + (drop.pos === 'after' ? 1 : 0);
+          if (fromDi === toDi && fromIx < toIx) toIx -= 1;
+          if (fromDi !== toDi || fromIx !== toIx) {
+            store.commit((t) => {
+              const moved = t.days[fromDi] && t.days[fromDi].stops.splice(fromIx, 1)[0];
+              if (!moved || !t.days[toDi]) return;
+              const safeIx = Math.max(0, Math.min(t.days[toDi].stops.length, toIx));
+              t.days[toDi].stops.splice(safeIx, 0, moved);
+            }, 'reorder');
+            showToast(fromDi === toDi ? '已调整顺序' : '已跨天移动站点');
+          }
+        }
+      }
+    }
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+
+    list.addEventListener(
+      'click',
+      (e) => {
+        if (suppressClick) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+      true
+    );
+  }
+
+  function initPopupSwipeClose() {
+    const popup = $('popup');
+    let startY = null;
+    popup.addEventListener('touchstart', (e) => {
+      if (!popup.classList.contains('on') || e.touches.length !== 1) return;
+      if (popup.scrollTop <= 2 || e.target.closest('.popup-handle')) {
+        startY = e.touches[0].clientY;
+      } else {
+        startY = null;
+      }
+    }, { passive: true });
+    popup.addEventListener('touchmove', (e) => {
+      if (startY === null || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy > 62) {
+        startY = null;
+        store.setSelected(null);
+      }
+    }, { passive: true });
+    popup.addEventListener('touchend', () => {
+      startY = null;
+    });
+  }
+
   function bindEvents() {
+    if (document.body && document.body.dataset) {
+      document.body.dataset.mobileTab = $('workspace').dataset.mobileTab || 'timeline';
+    }
+    initTimelineDragSort();
+    initPopupSwipeClose();
+
     // Tabs
     document.querySelectorAll('.side-tab').forEach((btn) => {
       btn.onclick = () => switchSidebarTab(btn.dataset.tab);
@@ -1347,6 +1511,10 @@ export function createUI(store, map) {
     document.querySelectorAll('.m-tab').forEach((btn) => {
       btn.onclick = () => switchMobileTab(btn.dataset.mtab);
     });
+    $('mobileAddFab').onclick = () => {
+      const tab = $('workspace').dataset.mobileTab || 'timeline';
+      openAddModal({ mode: 'search', toWishlist: tab === 'wishlist' });
+    };
 
     // Topbar
     $('tripSelect').onchange = async (e) => {
