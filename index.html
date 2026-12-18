@@ -25,6 +25,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button id="toggleSidebarBtn" type="button" class="btn-ghost desktop-only" title="收起/展开侧边栏" aria-label="收起或展开侧边栏">◧</button>
       <div class="history-btns">
         <button id="undoBtn" type="button" class="btn-ghost" title="撤销 (Ctrl+Z)" disabled>↶ 撤销</button>
         <button id="redoBtn" type="button" class="btn-ghost" title="重做 (Ctrl+Y)" disabled>↷</button>
@@ -124,10 +125,10 @@
           <button id="zoomInBtn" type="button" aria-label="放大">+</button>
           <button id="zoomOutBtn" type="button" aria-label="缩小">−</button>
         </div>
-        <button id="fitBtn" type="button" title="适配当前路线" aria-label="适配当前路线"><span class="ico">⛶</span><span class="lbl">适配路线</span></button>
-        <button id="toggleWishMapBtn" type="button" class="active" title="显示/隐藏候选池地点" aria-label="显示或隐藏候选池地点"><span class="ico">★</span><span class="lbl">候选点</span></button>
-        <button id="quickAddMapBtn" type="button" title="点击地图添加地点" aria-label="点击地图添加地点"><span class="ico">⌖</span><span class="lbl">点选加点</span></button>
-        <button id="locateBtn" type="button" title="定位我的位置" aria-label="定位我的位置"><span class="ico">◎</span><span class="lbl">我的位置</span></button>
+        <button id="fitBtn" type="button" data-tip="适配当前路线" title="适配当前路线" aria-label="适配当前路线"><span class="ico">⛶</span><span class="lbl">适配路线</span></button>
+        <button id="toggleWishMapBtn" type="button" class="active" data-tip="显示/隐藏候选点" title="显示/隐藏候选池地点" aria-label="显示或隐藏候选池地点"><span class="ico">★</span><span class="lbl">候选点</span></button>
+        <button id="quickAddMapBtn" type="button" data-tip="地图选点加点" title="点击地图添加地点" aria-label="点击地图添加地点"><span class="ico">⌖</span><span class="lbl">点选加点</span></button>
+        <button id="locateBtn" type="button" data-tip="定位我的位置" title="定位我的位置" aria-label="定位我的位置"><span class="ico">◎</span><span class="lbl">我的位置</span></button>
       </div>
 
       <div class="maptop">

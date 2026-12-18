@@ -1542,6 +1542,13 @@ export function createUI(store, map) {
       }
     };
     $('locateBtn').onclick = locateMe;
+    $('toggleSidebarBtn').onclick = () => {
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle('sidebar-collapsed');
+        requestAnimationFrame(() => map.render());
+        setTimeout(() => map.render(), 230);
+      }
+    };
     $('driverCopyBtn').onclick = async () => {
       showToast((await copyText(driverText)) ? '已复制店名和地址' : '复制失败，请长按文字手动复制');
     };
