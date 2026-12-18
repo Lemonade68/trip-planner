@@ -709,6 +709,12 @@ export function createStore() {
     window.addEventListener('online', () => cloudPoll(true));
   }
 
+  function pickNextTripId(preferredId) {
+    const trips = state.tripsIndex.trips || [];
+    if (preferredId && trips.some((t) => t.id === preferredId)) return preferredId;
+    return state.tripsIndex.defaultTripId || (trips[0] && trips[0].id) || undefined;
+  }
+
   async function enableCloud(cfg) {
     saveCloudConfig(cfg);
     state.cloud.cfg = loadCloudConfig();
@@ -717,7 +723,7 @@ export function createStore() {
     state.cloud.cache = {};
     const currentId = state.trip ? state.trip.id : '';
     await loadIndex();
-    await loadTrip(currentId || undefined);
+    await loadTrip(pickNextTripId(currentId));
   }
 
   async function disableCloud() {
@@ -728,7 +734,7 @@ export function createStore() {
     state.cloud.status = 'off';
     const currentId = state.trip ? state.trip.id : '';
     await loadIndex();
-    await loadTrip(currentId || undefined);
+    await loadTrip(pickNextTripId(currentId));
   }
 
   async function uploadTripToCloud(force) {
