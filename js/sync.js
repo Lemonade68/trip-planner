@@ -3,7 +3,7 @@
  */
 
 const CFG_KEY = 'trip-planner-cloud-cfg';
-export const DEFAULT_REPO = 'Lemonade/trip-data';
+export const DEFAULT_REPO = 'Lemonade68/trip-data';
 
 export class CloudError extends Error {
   constructor(kind, message, status) {

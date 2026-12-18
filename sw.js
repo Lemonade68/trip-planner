@@ -1,5 +1,5 @@
 ﻿/* 离线支持：应用外壳与行程数据「网络优先、断网回退缓存」；地图瓦片「缓存优先」（只缓存你浏览过的区域）。 */
-const VERSION = 'trip-planner-v7';
+const VERSION = 'trip-planner-v8';
 const SHELL_CACHE = `${VERSION}-shell`;
 const TILE_CACHE = `${VERSION}-tiles`;
 const MAX_TILES = 1500;
