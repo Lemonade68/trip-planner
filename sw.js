@@ -1,5 +1,5 @@
 ﻿/* 离线支持：应用外壳与行程数据「网络优先、断网回退缓存」；地图瓦片「缓存优先」（只缓存你浏览过的区域）。 */
-const VERSION = 'trip-planner-v10';
+const VERSION = 'trip-planner-v11';
 const SHELL_CACHE = `${VERSION}-shell`;
 const TILE_CACHE = `${VERSION}-tiles`;
 const MAX_TILES = 1500;
@@ -23,7 +23,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((c) => c.addAll(SHELL_FILES))
+      .then((c) =>
+        Promise.all(
+          SHELL_FILES.map((u) =>
+            fetch(u, { cache: 'no-cache' }).then((r) => (r && r.ok ? c.put(u, r) : null))
+          )
+        )
+      )
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -51,7 +57,7 @@ async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
   try {
-    const netPromise = fetch(request);
+    const netPromise = fetch(request.url, { cache: 'no-cache' });
     // 信号很差时（有缓存可用），5 秒内没响应就先用缓存
     const res = cached
       ? await Promise.race([
