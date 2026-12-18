@@ -1,0 +1,9 @@
+{
+  "name": "旅行路线规划图",
+  "short_name": "旅行规划",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#215f54",
+  "description": "轻量级移动优先旅行路线规划与交互地图"
+}

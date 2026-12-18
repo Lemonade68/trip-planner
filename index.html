@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#215f54">
+  <title>旅行路线规划图</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23215f54'/%3E%3Cpath d='M32 14c-8.3 0-15 6.7-15 15 0 11.2 15 23 15 23s15-11.8 15-23c0-8.3-6.7-15-15-15zm0 20.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z' fill='%23fbfaf6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="trip-switcher">
+        <select id="tripSelect" aria-label="切换旅行计划"></select>
+        <button id="newTripBtn" type="button" class="btn-ghost" title="新建旅行计划">＋ 新建</button>
+        <button id="editTripBtn" type="button" class="btn-ghost" title="编辑当前旅程信息">✎</button>
+      </div>
+      <div class="brand-titles">
+        <small id="tripKicker">TRIP PLANNER</small>
+        <h1 id="tripTitle">加载中…</h1>
+        <p id="tripSubtitle"></p>
+        <button id="tripCountdown" type="button" class="countdown-pill" hidden></button>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="history-btns">
+        <button id="undoBtn" type="button" class="btn-ghost" title="撤销 (Ctrl+Z)" disabled>↶ 撤销</button>
+        <button id="redoBtn" type="button" class="btn-ghost" title="重做 (Ctrl+Y)" disabled>↷</button>
+      </div>
+      <button id="syncBtn" type="button" class="sync-pill" title="数据管理与导入导出">
+        <i class="dot"></i>
+        <span id="syncText">检查中…</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="conflictBar" class="conflict-bar" hidden>
+    <span>线上行程已更新，已为你加载新版；你之前在本机的修改已备份。</span>
+    <button id="conflictRestoreBtn" type="button">恢复我的本机修改</button>
+    <button id="conflictDismissBtn" type="button">放弃旧修改</button>
+  </div>
+
+  <nav id="daysNav" class="days-nav" aria-label="选择旅行日期"></nav>
+
+  <main id="workspace" class="workspace" data-mobile-tab="timeline">
+    <aside class="sidebar">
+      <div class="side-tabs" role="tablist">
+        <button type="button" class="side-tab active" data-tab="timeline">行程路线</button>
+        <button type="button" class="side-tab" data-tab="wishlist">候选池 <span id="wishBadge" class="badge">0</span></button>
+        <button type="button" class="side-tab" data-tab="checklist">清单与预算</button>
+      </div>
+
+      <section id="tabTimeline" class="tab-pane active">
+        <div class="sidehead" id="dayHeader"></div>
+        <div class="planbar">
+          <button id="addBtn" type="button" class="btn-primary">＋ 添加地点</button>
+          <button id="reuseBtn" type="button" class="btn-secondary">♻ 复用已有</button>
+          <button id="editDayBtn" type="button" class="btn-secondary" hidden>✎ 编辑当天</button>
+        </div>
+        <div id="timelineList" class="scroll-list"></div>
+      </section>
+
+      <section id="tabWishlist" class="tab-pane">
+        <div class="sidehead">
+          <small>WISHLIST</small>
+          <h2>想去候选池</h2>
+          <p>先把刷到的店、景点收进来，对照地图位置再一键排进某一天。</p>
+        </div>
+        <div class="planbar">
+          <button id="addWishBtn" type="button" class="btn-primary">＋ 收藏地点</button>
+          <button id="batchWishBtn" type="button" class="btn-secondary">📋 批量导入</button>
+        </div>
+        <div class="filter-bar">
+          <input id="wishSearch" type="search" placeholder="筛选候选池地点…">
+          <select id="wishCategory" aria-label="按分类筛选">
+            <option value="">全部分类</option>
+          </select>
+        </div>
+        <div id="wishlistList" class="scroll-list"></div>
+      </section>
+
+      <section id="tabChecklist" class="tab-pane">
+        <div class="sidehead">
+          <small>PREP &amp; BUDGET</small>
+          <h2>行前清单与预算</h2>
+          <p id="checkProgressText">0 / 0 已完成</p>
+        </div>
+        <div class="scroll-list pad-list">
+          <form id="newCheckForm" class="inline-form">
+            <input id="newCheckInput" placeholder="添加行前待办（如：换韩元、买流量卡）" required>
+            <button type="submit" class="btn-primary">添加</button>
+          </form>
+          <ul id="checklistItems" class="check-list"></ul>
+
+          <div class="subcard">
+            <h3>预估花费统计</h3>
+            <div id="budgetSummary" class="budget-summary"></div>
+          </div>
+
+          <div class="subcard">
+            <h3>常用参考链接</h3>
+            <div id="refList" class="ref-list"></div>
+            <form id="newRefForm" class="inline-form compact">
+              <input id="newRefLabel" placeholder="链接名称" required>
+              <input id="newRefUrl" type="url" placeholder="https://..." required>
+              <button type="submit" class="btn-secondary">添加</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="mapwrap">
+      <div id="map" tabindex="0" aria-label="交互地图，可拖动和双指缩放">
+        <div id="tiles"></div>
+        <canvas id="route"></canvas>
+        <div id="markers"></div>
+      </div>
+
+      <div class="maptools">
+        <div class="zoom">
+          <button id="zoomInBtn" type="button" aria-label="放大">+</button>
+          <button id="zoomOutBtn" type="button" aria-label="缩小">−</button>
+        </div>
+        <button id="fitBtn" type="button">⛶ 适配路线</button>
+        <button id="toggleWishMapBtn" type="button" class="active">★ 显示候选点</button>
+        <button id="quickAddMapBtn" type="button">⌖ 点选加点</button>
+        <button id="locateBtn" type="button">◎ 我的位置</button>
+      </div>
+
+      <div class="maptop">
+        <select id="basemapSelect" aria-label="切换底图风格"></select>
+        <b id="mapStatus">街道详图 (OSM)</b>
+        <p id="mapHint">右键或长按地图可直接加点</p>
+      </div>
+
+      <div id="legend" class="legend"></div>
+      <div id="scale" class="scale"></div>
+      <div id="attrib" class="attrib"></div>
+
+      <div id="pickBanner" class="pick-banner" hidden>
+        点击地图上要标记的位置 <button id="cancelPickBtn" type="button">取消</button>
+      </div>
+
+      <article class="popup" id="popup" aria-live="polite"></article>
+    </section>
+  </main>
+
+  <nav id="mobileTabs" class="mobile-tabs" aria-label="移动端视图切换">
+    <button type="button" class="m-tab active" data-mtab="timeline">
+      <span>📋</span><b>行程</b>
+    </button>
+    <button type="button" class="m-tab" data-mtab="map">
+      <span>🗺️</span><b>地图</b>
+    </button>
+    <button type="button" class="m-tab" data-mtab="wishlist">
+      <span>★</span><b>候选池</b>
+    </button>
+    <button type="button" class="m-tab" data-mtab="checklist">
+      <span>✓</span><b>清单</b>
+    </button>
+  </nav>
+
+  <!-- 1. 添加地点 / 批量导入 / 复用已有 弹窗 -->
+  <div id="addModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+      <button type="button" class="modal-close" data-close="addModal" aria-label="关闭">×</button>
+      <h2 id="addModalTitle">添加旅行地点</h2>
+      <div class="seg-tabs" id="addModeTabs">
+        <button type="button" class="seg-btn active" data-mode="search">🔍 搜索 / 选点</button>
+        <button type="button" class="seg-btn" data-mode="import">📋 智能粘贴 / 批量</button>
+        <button type="button" class="seg-btn" data-mode="reuse">♻️ 复用已有地点</button>
+      </div>
+
+      <div id="addSearchPane" class="mode-pane active">
+        <form id="searchForm" class="searchbar">
+          <input id="placeQuery" placeholder="输入店名、店名(道路地址) 或直接粘坐标/链接">
+          <button id="searchBtn" type="submit" class="btn-primary">搜索</button>
+        </form>
+        <div class="searchtools">
+          <button type="button" id="mapPickBtn">⌖ 在地图选点</button>
+          <button type="button" id="searchNaverBtn">Naver ↗</button>
+          <button type="button" id="searchGoogleBtn">Google ↗</button>
+          <label class="inline-check"><input type="checkbox" id="restrictViewCheck"> 仅搜当前视野</label>
+        </div>
+        <div id="searchMsg" class="status-msg" role="status"></div>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+
+      <div id="addImportPane" class="mode-pane">
+        <p class="help-text">
+          支持粘贴：<b>① Google / Naver / 通用地图链接</b>、<b>② 经纬度（如 37.55, 126.92）</b>、<b>③ 搜索 JSON</b>，或 <b>④ 多行批量导入</b>（每行格式：<code>名称 | 纬度,经度 | 分类 | 备注</code>）。
+        </p>
+        <textarea id="smartImportText" rows="5" placeholder="例如：&#10;圣水洞洋葱咖啡 | 37.5446, 127.0583 | 咖啡 | 招牌面包&#10;伦敦贝果博物馆 | 37.5792, 126.9862 | 美食 | 早上排队"></textarea>
+        <div class="row-actions">
+          <button type="button" id="parseSmartBtn" class="btn-secondary">识别并预览</button>
+          <button type="button" id="batchAddBtn" class="btn-primary" hidden>一键全部导入到目标位置</button>
+        </div>
+        <div id="importMsg" class="status-msg"></div>
+        <div id="importPreview" class="search-results"></div>
+      </div>
+
+      <div id="addReusePane" class="mode-pane">
+        <input id="reuseFilterInput" type="search" placeholder="筛选已保存的地点或候选池…">
+        <div id="reuseList" class="search-results"></div>
+      </div>
+
+      <form id="addPlaceForm" class="form-grid">
+        <label>添加到目标
+          <select id="addTargetDay"></select>
+        </label>
+        <label id="addAfterWrap">插入位置
+          <select id="addAfterIdx"></select>
+        </label>
+        <label class="wide">地点名称 *
+          <input id="addName" required placeholder="例如：圣水洞某咖啡厅">
+        </label>
+        <label>原文 / 当地名称
+          <input id="addLocalName" placeholder="如韩文/日文/英文名，方便地图跳转">
+        </label>
+        <label>分类
+          <select id="addCategory">
+            <option value="景点">景点</option>
+            <option value="美食">美食</option>
+            <option value="咖啡">咖啡</option>
+            <option value="购物">购物</option>
+            <option value="拍照">拍照</option>
+            <option value="住宿">住宿</option>
+            <option value="车站">车站</option>
+            <option value="机场">机场</option>
+            <option value="演唱会">演唱会</option>
+            <option value="备选">备选</option>
+            <option value="自定义">自定义</option>
+          </select>
+        </label>
+        <label class="wide">地址
+          <input id="addAddress" placeholder="街道地址或位置备注">
+        </label>
+        <label>纬度 *
+          <input id="addLat" type="number" step="any" min="-89.999" max="89.999" required placeholder="37.5500">
+        </label>
+        <label>经度 *
+          <input id="addLng" type="number" step="any" min="-180" max="180" required placeholder="126.9200">
+        </label>
+        <label>计划时间
+          <input id="addTime" placeholder="例如：14:00–15:30">
+        </label>
+        <label>预估花销
+          <input id="addCost" type="number" step="any" min="0" placeholder="0">
+        </label>
+        <label class="wide">行程说明 / 备注
+          <input id="addNote" placeholder="例如：点单推荐、拍照机位、注意营业时间">
+        </label>
+        <label class="wide check-row" id="addOptionalWrap">
+          <input type="checkbox" id="addOptional"> 作为备选站点（不计入主线连线）
+        </label>
+        <div class="modal-actions wide">
+          <button type="button" class="btn-secondary" data-close="addModal">取消</button>
+          <button type="submit" class="btn-primary">保存地点</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 2. 完整编辑站点 / 地点 弹窗 -->
+  <div id="editStopModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <button type="button" class="modal-close" data-close="editStopModal" aria-label="关闭">×</button>
+      <h2 id="editModalTitle">编辑站点与地点</h2>
+      <form id="editStopForm" class="form-grid">
+        <div id="editScheduleSection" class="form-section wide">
+          <div class="form-grid inner-grid">
+            <label>所在日期（支持跨天移动）
+              <select id="editDayIdx"></select>
+            </label>
+            <label>预约状态
+              <select id="editBooking">
+                <option value="none">无需预约</option>
+                <option value="todo">待预约</option>
+                <option value="booked">已预约</option>
+              </select>
+            </label>
+            <label>计划时间
+              <input id="editTime" placeholder="14:00–15:30">
+            </label>
+            <label>本站花销
+              <input id="editStopCost" type="number" step="any" min="0">
+            </label>
+            <label class="wide">本站行程说明
+              <input id="editStopNote">
+            </label>
+            <label class="wide check-row">
+              <input type="checkbox" id="editOptional"> 作为备选站点（不计入主线连线）
+            </label>
+          </div>
+        </div>
+
+        <div class="section-divider wide">地点基础信息（同一地点多处复用会同步更新）</div>
+        <label class="wide">地点名称 *
+          <input id="editPlaceName" required>
+        </label>
+        <label>原文名
+          <input id="editPlaceLocal">
+        </label>
+        <label>分类
+          <select id="editPlaceCategory">
+            <option value="景点">景点</option>
+            <option value="美食">美食</option>
+            <option value="咖啡">咖啡</option>
+            <option value="购物">购物</option>
+            <option value="拍照">拍照</option>
+            <option value="住宿">住宿</option>
+            <option value="车站">车站</option>
+            <option value="机场">机场</option>
+            <option value="演唱会">演唱会</option>
+            <option value="备选">备选</option>
+            <option value="自定义">自定义</option>
+          </select>
+        </label>
+        <label class="wide">地址
+          <input id="editPlaceAddress">
+        </label>
+        <label>纬度 *
+          <input id="editPlaceLat" type="number" step="any" min="-89.999" max="89.999" required>
+        </label>
+        <label>经度 *
+          <input id="editPlaceLng" type="number" step="any" min="-180" max="180" required>
+        </label>
+        <div class="wide">
+          <button type="button" id="editPickMapBtn" class="btn-secondary">⌖ 在地图重新选点坐标</button>
+        </div>
+        <label>营业时间
+          <input id="editPlaceHours" placeholder="例如：10:00–21:00">
+        </label>
+        <label>参考链接
+          <input id="editPlaceUrl" type="url" placeholder="https://...">
+        </label>
+        <label class="wide">地点通用备注
+          <input id="editPlaceNote">
+        </label>
+
+        <div class="modal-actions wide between">
+          <button type="button" id="editDeleteBtn" class="btn-danger">删除</button>
+          <div class="row-actions">
+            <button type="button" class="btn-secondary" data-close="editStopModal">取消</button>
+            <button type="submit" class="btn-primary">保存修改</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 3. 编辑交通段弹窗 -->
+  <div id="transitModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card compact-modal" role="dialog" aria-modal="true" aria-labelledby="transitTitle">
+      <button type="button" class="modal-close" data-close="transitModal" aria-label="关闭">×</button>
+      <h2 id="transitTitle">自定义这段交通</h2>
+      <p id="transitRouteLabel" class="help-text"></p>
+      <form id="transitForm" class="form-grid">
+        <label>交通方式
+          <input id="transitMode" placeholder="例如：出租车 / 2号线 / 机场大巴" required>
+        </label>
+        <label>预计耗时
+          <input id="transitDuration" placeholder="例如：20–30 分钟" required>
+        </label>
+        <label class="wide">换乘与细节备注
+          <textarea id="transitDetail" rows="3" placeholder="例如：从 3 号口出站打车，约 12,000 韩元"></textarea>
+        </label>
+        <div class="modal-actions wide between">
+          <button type="button" id="resetTransitBtn" class="btn-secondary">恢复自动估算</button>
+          <div class="row-actions">
+            <button type="button" class="btn-secondary" data-close="transitModal">取消</button>
+            <button type="submit" class="btn-primary">保存交通</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 4. 新增 / 编辑天 弹窗 -->
+  <div id="dayModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card compact-modal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+      <button type="button" class="modal-close" data-close="dayModal" aria-label="关闭">×</button>
+      <h2 id="dayModalTitle">编辑当日行程</h2>
+      <form id="dayForm" class="form-grid">
+        <label>日期标签 *
+          <input id="dayDateInput" required placeholder="例如：12.29 或 Day 1">
+        </label>
+        <label>星期 / 副标
+          <input id="dayWeekInput" placeholder="例如：周二">
+        </label>
+        <label>短标题 *
+          <input id="dayShortInput" required placeholder="例如：弘大 · 圣水">
+        </label>
+        <label>主题色
+          <input id="dayColorInput" type="color" value="#307d74">
+        </label>
+        <label class="wide">具体日期（用于「今天」高亮和倒计时，选填）
+          <input id="dayIsoInput" type="date">
+        </label>
+        <label class="wide">当天主标题 *
+          <input id="dayTitleInput" required placeholder="例如：圣水洞逛街与汉江日落">
+        </label>
+        <label class="wide">当天简介
+          <input id="daySummaryInput" placeholder="一句话概括当天重点">
+        </label>
+        <div class="modal-actions wide between">
+          <button type="button" id="deleteDayBtn" class="btn-danger">删除这一天</button>
+          <div class="row-actions">
+            <button type="button" class="btn-secondary" data-close="dayModal">取消</button>
+            <button type="submit" class="btn-primary">保存</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 5. 新建 / 编辑旅程 弹窗 -->
+  <div id="tripModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card compact-modal" role="dialog" aria-modal="true" aria-labelledby="tripModalTitle">
+      <button type="button" class="modal-close" data-close="tripModal" aria-label="关闭">×</button>
+      <h2 id="tripModalTitle">旅程设置</h2>
+      <form id="tripForm" class="form-grid">
+        <label class="wide">旅程标题 *
+          <input id="tripTitleInput" required placeholder="例如：东京 5 天樱花之旅">
+        </label>
+        <label class="wide">副标题 / 日期范围
+          <input id="tripSubtitleInput" placeholder="例如：2027.04.01 — 2027.04.05 · 日本东京">
+        </label>
+        <label>顶部小标
+          <input id="tripKickerInput" placeholder="TOKYO · SPRING TRIP">
+        </label>
+        <label>目的地城市
+          <input id="tripCityInput" placeholder="东京">
+        </label>
+        <label>货币单位
+          <input id="tripCurrencyInput" placeholder="JPY / KRW / CNY">
+        </label>
+        <label id="tripDaysCountWrap">初始天数
+          <input id="tripDaysCountInput" type="number" min="1" max="30" value="4">
+        </label>
+        <label id="tripStartWrap">出发日期（选填）
+          <input id="tripStartInput" type="date">
+        </label>
+        <label>默认地图纬度
+          <input id="tripLatInput" type="number" step="any" value="35.6812">
+        </label>
+        <label>默认地图经度
+          <input id="tripLngInput" type="number" step="any" value="139.7671">
+        </label>
+        <label class="wide check-row">
+          <input type="checkbox" id="tripUseSeoulRail"> 启用内置首尔地铁换乘估算
+        </label>
+        <div class="modal-actions wide between">
+          <button type="button" id="deleteTripBtn" class="btn-danger">删除当前旅程</button>
+          <div class="row-actions">
+            <button type="button" class="btn-secondary" data-close="tripModal">取消</button>
+            <button type="submit" class="btn-primary">确认</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 6. 数据管理与同步弹窗 -->
+  <div id="dataModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card compact-modal" role="dialog" aria-modal="true" aria-labelledby="dataModalTitle">
+      <button type="button" class="modal-close" data-close="dataModal" aria-label="关闭">×</button>
+      <h2 id="dataModalTitle">数据保存、导入与分享</h2>
+      <div id="dataModeInfo" class="info-box"></div>
+      <div class="data-actions">
+        <button type="button" id="exportJsonBtn" class="btn-primary">⬇ 导出当前行程 JSON</button>
+        <button type="button" id="exportShareHtmlBtn" class="btn-secondary">📄 导出只读分享 HTML</button>
+        <button type="button" id="openCloudBtn" class="btn-primary">☁ 云同步设置（手机电脑同步）</button>
+        <label class="file-btn">
+          ⬆ 导入 JSON 覆盖当前行程
+          <input id="importJsonFile" type="file" accept=".json,application/json" hidden>
+        </label>
+        <button type="button" id="resetPublishedBtn" class="btn-danger" hidden>↺ 清除本机草稿，恢复线上发布版</button>
+      </div>
+      <p class="help-text">
+        小贴士：如果已部署到 GitHub Pages，在电脑端用 <code>start_planner.py</code> 编辑并自动保存 JSON 后，只需推送 <code>data/</code> 文件夹，手机端线上网页就会同步最新行程。
+      </p>
+    </section>
+  </div>
+
+  <!-- 8. 云同步设置 -->
+  <div id="cloudModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card compact-modal" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
+      <button type="button" class="modal-close" data-close="cloudModal" aria-label="关闭">×</button>
+      <h2 id="cloudModalTitle">☁ 云同步（GitHub 私有仓库）</h2>
+      <div id="cloudInfo" class="info-box"></div>
+      <div class="form-grid">
+        <label class="wide">数据仓库（用户名/仓库名）
+          <input id="cloudRepo" placeholder="Lemonade/trip-data" autocomplete="off">
+        </label>
+        <label class="wide">Token（只保存在这台设备的浏览器里）
+          <input id="cloudToken" type="password" placeholder="github_pat_…" autocomplete="off">
+        </label>
+        <label class="wide">这台设备的昵称（写入提交记录，例如“手机”“电脑”）
+          <input id="cloudNick" placeholder="手机" autocomplete="off">
+        </label>
+        <div class="modal-actions wide between">
+          <button type="button" id="cloudTestBtn" class="btn-secondary">测试连接</button>
+          <button type="button" id="cloudSaveBtn" class="btn-primary">保存并启用</button>
+        </div>
+      </div>
+      <div id="cloudMsg" class="status-msg" role="status"></div>
+      <div id="cloudActions" class="data-actions" hidden>
+        <button type="button" id="cloudSyncNowBtn" class="btn-secondary">↻ 立即同步</button>
+        <button type="button" id="cloudUploadBtn" class="btn-secondary">⬆ 上传当前行程到云端</button>
+        <button type="button" id="cloudHistoryBtn" class="btn-secondary">🕓 查看 / 恢复历史版本</button>
+        <div id="cloudHistoryList" class="ref-list"></div>
+      </div>
+      <div class="data-actions">
+        <button type="button" id="cloudOpenDataBtn" class="btn-secondary">📦 本地导入 / 导出 / 只读分享 HTML</button>
+      </div>
+      <button type="button" id="cloudDisableBtn" class="btn-danger" hidden>关闭云同步</button>
+      <p class="help-text">
+        Token 只会发送给 <code>api.github.com</code>，不会写入任何文件或仓库。手机和电脑各填一次即可。设备丢失时，在 GitHub 的 Developer settings 里撤销该 Token。
+      </p>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- 7. 出示给司机 -->
+  <div id="driverModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-card driver-card" role="dialog" aria-modal="true" aria-label="出示给司机">
+      <button type="button" class="modal-close" data-close="driverModal" aria-label="关闭">×</button>
+      <p class="driver-hint">🚕 请带我去这里 · Please take me here</p>
+      <div id="driverName" class="driver-name"></div>
+      <div id="driverAddr" class="driver-addr"></div>
+      <div id="driverSub" class="driver-sub"></div>
+      <div class="modal-actions">
+        <button type="button" id="driverCopyBtn" class="btn-primary">📋 复制店名和地址</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.search-cache.json
+.api-keys.json
+.local-backup/
+planner.html
+__pycache__/
+*.tmp
+.DS_Store

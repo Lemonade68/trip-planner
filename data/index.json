@@ -1,0 +1,12 @@
+{
+  "defaultTripId": "demo-trip",
+  "trips": [
+    {
+      "id": "demo-trip",
+      "title": "我的旅行路线图（示例）",
+      "subtitle": "点击右上角状态胶囊 → 云同步设置，连接你的私有仓库即可加载私人行程",
+      "file": "data/trips/demo-trip.json",
+      "updatedAt": "2026-12-18T00:00:00Z"
+    }
+  ]
+}

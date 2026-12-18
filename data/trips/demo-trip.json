@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 2,
+  "id": "demo-trip",
+  "title": "我的旅行路线图（示例）",
+  "kicker": "TRIP PLANNER · DEMO",
+  "subtitle": "点击右上角状态胶囊 → 云同步设置，连接你的私有仓库即可加载私人行程",
+  "city": "首尔",
+  "currency": "KRW",
+  "center": [
+    37.5665,
+    126.978
+  ],
+  "defaultZoom": 12,
+  "useSeoulRail": true,
+  "places": {
+    "demo_palace": {
+      "id": "demo_palace",
+      "name": "景福宫（示例地标）",
+      "localName": "경복궁",
+      "lat": 37.57962,
+      "lng": 126.97704,
+      "address": "서울 종로구 사직로 161",
+      "category": "景点",
+      "note": "示例地点：可自行编辑、删除或新建旅行计划。",
+      "approximate": false,
+      "url": "",
+      "hours": "",
+      "cost": 0
+    },
+    "demo_tower": {
+      "id": "demo_tower",
+      "name": "N 首尔塔（示例地标）",
+      "localName": "N서울타워",
+      "lat": 37.55117,
+      "lng": 126.98823,
+      "address": "서울 용산구 남산공원길 105",
+      "category": "景点",
+      "note": "示例地点：支持搜店、右键/长按地图加点、收藏至候选池。",
+      "approximate": false,
+      "url": "",
+      "hours": "",
+      "cost": 0
+    }
+  },
+  "wishlist": [],
+  "days": [
+    {
+      "id": "day-1",
+      "date": "Day 1",
+      "week": "",
+      "isoDate": "",
+      "short": "示例行程",
+      "title": "欢迎使用旅行路线规划图",
+      "color": "#307d74",
+      "summary": "打开右上角「云同步设置」连接私有仓库，即可同步你的私人行程；也可点击「＋ 新建」开始规划。",
+      "stops": [
+        {
+          "uid": "demo_s1",
+          "placeId": "demo_palace",
+          "time": "10:00–12:00",
+          "note": "示例站 1（连接云同步后将显示你的私人行程）",
+          "optional": false,
+          "booking": "none",
+          "cost": 0,
+          "transit": null
+        },
+        {
+          "uid": "demo_s2",
+          "placeId": "demo_tower",
+          "time": "16:30–18:30",
+          "note": "示例站 2（可在地图右键或长按添加新地点）",
+          "optional": false,
+          "booking": "none",
+          "cost": 0,
+          "transit": null
+        }
+      ]
+    }
+  ],
+  "presetLegs": {},
+  "checklist": [
+    {
+      "id": "demo_c1",
+      "text": "在右上角「云同步设置」填写私有仓库名与 Token，即可拉取私人行程",
+      "done": false
+    }
+  ],
+  "references": []
+}
